@@ -1,0 +1,9 @@
+# The listening address of the service, this is the default.
+# This can be overridden with the LISTEN_ADDR environment variable.
+listenAddr: ":8080"
+# The log level to use, this is the default.
+# Valid values are: debug, info, warn, and error.
+# This can be overridden with the LOG_LEVEL environment variable.
+logLevel: "warn"
+# The log file to use, this is the default.
+logFile: "service.log"

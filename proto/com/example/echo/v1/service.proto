@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package com.example.echo.v1;
+
+import "com/example/echo/v1/echo.proto";
+
+service EchoService {
+  rpc Echo(EchoRequest) returns (EchoResponse);
+}
+
+message EchoRequest {
+  Echo request = 1;
+}
+
+message EchoResponse {
+  Echo response = 1;
+}

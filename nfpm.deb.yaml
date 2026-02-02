@@ -1,0 +1,46 @@
+# See the configuration reference here:
+# https://nfpm.goreleaser.com/docs/configuration/
+
+name: service
+version: "${VERSION}"
+platform: linux
+arch: amd64
+maintainer: somebody@you.com
+description: A sample gRPC service deployed as a Debian package
+
+contents:
+  # The directory in which the service will live and operate.
+  - dst: "${SERVICE_HOME}"
+    type: dir
+    expand: true
+    file_info:
+      mode: 0770
+      owner: "service"
+      group: "service"
+  # The binary itself, which should be copied as-is.
+  - src: "${BINARY_PATH}"
+    dst: "${SERVICE_HOME}/${BINARY_NAME}"
+    expand: true
+    file_info:
+      mode: 0700
+      owner: "service"
+      group: "service"
+  # The example config file, which is used to help support staff.
+  # This isn't intended to be written to since it will be overwritten when installed.
+  - src: app/service/service.example.yaml
+    dst: "${SERVICE_HOME}/service.example.yaml"
+    type: config
+    expand: true
+    file_info:
+      mode: 0640
+      owner: "service"
+      group: "service"
+  # The service configuration. Will NOT be overwritten.
+  - src: app/service/service.yaml
+    dst: "${SERVICE_HOME}/service.yaml"
+    type: config|noreplace
+    expand: true
+    file_info:
+      mode: 0660
+      owner: "service"
+      group: "service"

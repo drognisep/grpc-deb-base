@@ -1,0 +1,4 @@
+Keep this directory in version control
+
+It often doesn't make sense to commit generated code, because it's not manually reviewed or changed.
+So changes just add noise to PRs.
