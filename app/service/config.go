@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"log/slog"
 	"os"
@@ -23,14 +25,32 @@ const (
 )
 
 type ServiceConfig struct {
-	ListenAddr string `yaml:"listenAddr"`
-	LogLevel   string `yaml:"logLevel"`
+	ListenAddr string `yaml:"listen-addr"`
+	LogLevel   string `yaml:"log-level"`
 	logLevel   slog.Level
-	LogFile    string `yaml:"logFile"`
+	LogFile    string     `yaml:"log-file"`
+	TLS        *TlsConfig `yaml:"tls"`
+}
+
+type TlsConfig struct {
+	Disabled      bool   `yaml:"disabled"`
+	CACertPem     string `yaml:"ca-cert-pem"`
+	ServerCertPem string `yaml:"server-cert-pem"`
+	ServerKeyFile string `yaml:"server-key-file"`
+	EnableTLS12   bool   `yaml:"enable-tls12"`
+	EnableTLS11   bool   `yaml:"enable-tls11"`
+
+	certPool      *x509.CertPool
+	tlsMinVersion tls.SignatureScheme
+	tlsMaxVersion tls.SignatureScheme
 }
 
 func (c *ServiceConfig) SlogLogLevel() slog.Leveler {
 	return c.logLevel
+}
+
+func (c *ServiceConfig) TLSEnabled() bool {
+	return c.TLS != nil && !c.TLS.Disabled
 }
 
 func logLevel(conf *ServiceConfig) slog.Level {
@@ -71,18 +91,55 @@ func listenAddr(conf *ServiceConfig) string {
 
 func ReadConfig() (*ServiceConfig, error) {
 	conf, err := readNamedConfig(localConfigFile)
-	if err == nil {
-		return conf, nil
-	}
-	conf, err = readNamedConfig(configFile)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read configuration file '%s': %w", configFile, err)
+		conf, err = readNamedConfig(configFile)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read configuration file '%s': %w", configFile, err)
+		}
 	}
 	if len(conf.LogFile) == 0 {
 		conf.LogFile = logPath
 	}
 	conf.ListenAddr = listenAddr(conf)
 	conf.logLevel = logLevel(conf)
+	if conf.TLSEnabled() {
+		if len(conf.TLS.ServerCertPem) == 0 {
+			return nil, fmt.Errorf("server cert file is required")
+		}
+		if len(conf.TLS.ServerKeyFile) == 0 {
+			return nil, fmt.Errorf("server key file is required")
+		}
+		var pool *x509.CertPool
+		if len(conf.TLS.CACertPem) > 0 {
+			pool = x509.NewCertPool()
+			caFileBytes, err := os.ReadFile(conf.TLS.CACertPem)
+			if err != nil {
+				return nil, fmt.Errorf("failed to read CA cert file: %w", err)
+			}
+			if ok := pool.AppendCertsFromPEM(caFileBytes); !ok {
+				return nil, fmt.Errorf("no certs found in CA cert file '%s'", conf.TLS.CACertPem)
+			}
+		} else {
+			pool, err = x509.SystemCertPool()
+			if err != nil {
+				return nil, fmt.Errorf("failed to load system cert pool: %w", err)
+			}
+		}
+		conf.TLS.certPool = pool
+		tlsVersions := []tls.SignatureScheme{
+			tls.VersionTLS13,
+		}
+		if conf.TLS.EnableTLS12 {
+			tlsVersions = append(tlsVersions, tls.VersionTLS12)
+		}
+		if conf.TLS.EnableTLS11 {
+			tlsVersions = append(tlsVersions, tls.VersionTLS11)
+		}
+		for _, ver := range tlsVersions {
+			conf.TLS.tlsMinVersion = min(ver, conf.TLS.tlsMinVersion)
+			conf.TLS.tlsMaxVersion = max(ver, conf.TLS.tlsMaxVersion)
+		}
+	}
 	return conf, nil
 }
 

@@ -13,7 +13,7 @@ const (
 	shutdownTimeout = 10 * time.Second
 )
 
-func serveCtx(ctx context.Context, srv *http.Server, log *slog.Logger) error {
+func serveCtx(ctx context.Context, conf *ServiceConfig, srv *http.Server, log *slog.Logger) error {
 	log = log.WithGroup("server")
 	srvErr := make(chan error)
 	go func() {
@@ -21,7 +21,13 @@ func serveCtx(ctx context.Context, srv *http.Server, log *slog.Logger) error {
 		defer close(srvErr)
 		log := log.With("start-time", time.Now())
 		log.Info("Starting server")
-		if err := srv.ListenAndServe(); err != nil {
+		var err error
+		if conf.TLSEnabled() {
+			err = srv.ListenAndServeTLS(conf.TLS.ServerKeyFile, conf.TLS.ServerKeyFile)
+		} else {
+			err = srv.ListenAndServe()
+		}
+		if err != nil {
 			if !errors.Is(err, http.ErrServerClosed) {
 				log.Error("Listen error", "error", err, "stop-time", time.Now())
 				srvErr <- err

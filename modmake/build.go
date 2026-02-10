@@ -36,7 +36,11 @@ func main() {
 	tools(b)
 	b.AddNewStep("update-deps", "Updates dependencies", Go().Command("get", "-u", "./..."))
 	b.Generate().DependsOnRunner("gen-proto", "Generates protobuf client and server stubs",
-		Exec(Go().GOBIN().Join("buf").String(), "generate"))
+		Script(
+			RemoveDir("foundation/proto"),
+			Exec(Go().GOBIN().Join("buf").String(), "generate"),
+			Go().ModTidy(),
+		))
 
 	service := NewAppBuild("service", "app/service", version)
 	debVariant := service.Variant("linux", "amd64").Build(func(gb *GoBuild) {

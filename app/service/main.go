@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"log/slog"
@@ -11,6 +12,13 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"golang.org/x/net/http2"
+	"golang.org/x/net/http2/h2c"
+)
+
+const (
+	maxPayloadSize = 4 * 1024 * 1024 // 4 MB
 )
 
 var (
@@ -26,9 +34,9 @@ func main() {
 		panic(err)
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	logFile, err := os.OpenFile(conf.LogFile, os.O_RDWR|os.O_APPEND|os.O_CREATE, 0600)
+	logFile, err := os.OpenFile(conf.LogFile, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0640)
 	if err != nil {
-		panic(fmt.Sprintf("failed to open log file '%s': %v", logPath, err))
+		panic(fmt.Sprintf("failed to open log file '%s': %v", conf.LogFile, err))
 	}
 	logOut := io.MultiWriter(logFile, os.Stdout)
 	log := slog.New(slog.NewTextHandler(logOut, &slog.HandlerOptions{
@@ -51,10 +59,22 @@ func main() {
 func run(ctx context.Context, conf *ServiceConfig, log *slog.Logger) error {
 	mux := http.NewServeMux()
 	setupHandlers(log, mux)
+	var handler http.Handler = mux
+	if !conf.TLSEnabled() {
+		handler = h2c.NewHandler(mux, &http2.Server{})
+	}
+
 	srv := &http.Server{
 		Addr:              conf.ListenAddr,
-		Handler:           mux,
+		Handler:           http.MaxBytesHandler(handler, maxPayloadSize),
 		ReadHeaderTimeout: time.Second,
 	}
-	return serveCtx(ctx, srv, log)
+	if conf.TLSEnabled() {
+		srv.TLSConfig = &tls.Config{
+			RootCAs:    conf.TLS.certPool,
+			MinVersion: uint16(conf.TLS.tlsMinVersion),
+			MaxVersion: uint16(conf.TLS.tlsMaxVersion),
+		}
+	}
+	return serveCtx(ctx, conf, srv, log)
 }

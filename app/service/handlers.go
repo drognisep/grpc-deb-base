@@ -7,30 +7,30 @@ import (
 	"time"
 
 	echov1 "github.com/drognisep/grpc-deb-base/foundation/proto/com/example/echo/v1"
-	"github.com/drognisep/grpc-deb-base/foundation/proto/com/example/echo/v1/echov1connect"
+	"google.golang.org/grpc"
 )
 
-func setupHandlers(log *slog.Logger, mux *http.ServeMux) {
-	log = log.WithGroup("echo-service")
-	pattern, handler := echov1connect.NewEchoServiceHandler(&echoService{log: log})
-	mux.Handle(pattern, handler)
-}
-
-// Ensure compile time implementation of the service interface.
-var _ echov1connect.EchoServiceHandler = (*echoService)(nil)
-
-type echoService struct {
+type echoServer struct {
+	echov1.UnimplementedEchoServiceServer
 	log *slog.Logger
 }
 
-func (e *echoService) Echo(ctx context.Context, request *echov1.EchoRequest) (*echov1.EchoResponse, error) {
-	defer debugTimer(e.log, "echo")()
+func (s *echoServer) Echo(ctx context.Context, req *echov1.EchoRequest) (*echov1.EchoResponse, error) {
+	defer debugTimer(s.log, "echo")()
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
 	return &echov1.EchoResponse{
-		Response: request.Request,
+		Response: req.Request,
 	}, nil
+}
+
+func setupHandlers(log *slog.Logger, mux *http.ServeMux) {
+	log = log.WithGroup("echo-service")
+	srv := grpc.NewServer()
+	echov1.RegisterEchoServiceServer(srv, &echoServer{log: log})
+	mux.Handle("/", srv)
+	mux.HandleFunc("GET /status", statusHandler)
 }
 
 func debugTimer(log *slog.Logger, operation string) func() {
@@ -39,4 +39,8 @@ func debugTimer(log *slog.Logger, operation string) func() {
 	return func() {
 		log.Debug("Finished "+operation, "time-taken", time.Since(start))
 	}
+}
+
+func statusHandler(w http.ResponseWriter, r *http.Request) {
+	_, _ = w.Write([]byte(`{"status":"OK"}`))
 }

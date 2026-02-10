@@ -1,9 +1,26 @@
-# The listening address of the service, this is the default.
+# The listening address of the service.
+# Binding on port 8080 on all interfaces is the default.
 # This can be overridden with the LISTEN_ADDR environment variable.
-listenAddr: ":8080"
+listen-addr: ":8080"
 # The log level to use, this is the default.
 # Valid values are: debug, info, warn, and error.
 # This can be overridden with the LOG_LEVEL environment variable.
-logLevel: "warn"
+log-level: "warn"
 # The log file to use, this is the default.
-logFile: "service.log"
+log-file: "service.log"
+# Allows configuring TLS in the service.
+tls:
+  # This is the default if the 'tls' object is defined.
+  disabled: false
+  # This is a PEM encoded CA cert bundle that will be loaded as an isolated cert pool if defined.
+  # This should be leaf first in the case where intermediate certs are used.
+  ca-cert-pem: "my_ca_bundle.pem"
+  # This is the server cert file, encoded as PEM.
+  server-cert-pem: "my_cert.pem"
+  # This is the server's private key file associated with the cert.
+  server-key-file: "my_key"
+  # By default, only TLS v1.3 is allowed.
+  # Enabling these options allow using older TLS versions for compatibility.
+  # These versions can introduce availability risks, so it's not recommended to use them if it's avoidable.
+  enable-tls12: false
+  enable-tls11: false
