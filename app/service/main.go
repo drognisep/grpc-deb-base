@@ -34,7 +34,7 @@ func main() {
 		panic(err)
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	logFile, err := os.OpenFile(conf.LogFile, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0640)
+	logFile, err := os.OpenFile(conf.LogFile, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0640) //nolint:gosec // It's fine if logs are readable by a group.
 	if err != nil {
 		panic(fmt.Sprintf("failed to open log file '%s': %v", conf.LogFile, err))
 	}
@@ -70,7 +70,7 @@ func run(ctx context.Context, conf *ServiceConfig, log *slog.Logger) error {
 		ReadHeaderTimeout: time.Second,
 	}
 	if conf.TLSEnabled() {
-		srv.TLSConfig = &tls.Config{
+		srv.TLSConfig = &tls.Config{ //nolint:gosec // These TLS versions are intended to be allowed for compatibility purposes.
 			RootCAs:    conf.TLS.certPool,
 			MinVersion: uint16(conf.TLS.tlsMinVersion),
 			MaxVersion: uint16(conf.TLS.tlsMaxVersion),
